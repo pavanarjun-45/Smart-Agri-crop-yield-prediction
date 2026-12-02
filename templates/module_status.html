@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">SMARTAGRI WORKSPACE</p>
+  <h1>{{ module.title }}</h1>
+  <p>This page shows its live status and what is needed before results can be enabled.</p>
+</section>
+
+<section class="panel status-panel">
+  <div class="status-illustration status-{{ module.status_kind }}" aria-hidden="true">
+    {% if module.status_kind == 'missing' %}⌁{% else %}✿{% endif %}
+  </div>
+  <span class="tool-status status-{{ module.status_kind }}">{{ module.status }}</span>
+  <h2>{{ module.title }} is not ready to provide live results</h2>
+  <p class="status-description">{{ module.description }}</p>
+  <div class="status-detail">{{ module.detail }}</div>
+  <a class="button button-secondary" href="{{ url_for('main.dashboard') }}">Back to dashboard</a>
+</section>
+
+{% if integrations %}
+<section class="panel integration-panel" aria-labelledby="integration-heading">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">BACKEND INTEGRATION STATUS</p>
+      <h2 id="integration-heading">Integration status</h2>
+      <p>These endpoints expose availability only; they do not return predictions or live data.</p>
+    </div>
+  </div>
+  <div class="integration-grid">
+    {% for integration in integrations %}
+    <article class="integration-card">
+      <div class="integration-card-heading">
+        <strong>{{ integration.name }}</strong>
+        <span class="tool-status status-{{ integration.status_kind }}">{{ integration.status }}</span>
+      </div>
+      <p>{{ integration.message }}</p>
+      <a href="{{ url_for('main.integration_status_api', slug=integration.slug) }}">
+        View status endpoint
+      </a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if source_index %}
+<section class="panel calendar-reference-panel" aria-labelledby="calendar-reference-heading">
+  <p class="eyebrow">OFFICIAL REGIONAL REFERENCE · NOT A CALENDAR</p>
+  <h2 id="calendar-reference-heading">Check current UAS Raichur guidance</h2>
+  <p>The source directory links package-of-practices documents; it does not provide a verified SmartAgri sowing or harvest schedule. Confirm timing for your locality with a KVK or agricultural extension officer.</p>
+  <a class="button button-secondary" href="{{ source_index }}" target="_blank" rel="noopener noreferrer">Open UAS Raichur reference index <span aria-hidden="true">↗</span></a>
+</section>
+{% endif %}
+{% endblock %}

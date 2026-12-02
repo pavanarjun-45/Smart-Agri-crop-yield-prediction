@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="{{ language }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#073b2d">
+    <title>{{ t(page_title) }} · SmartAgri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/smartagri.css') }}">
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar" id="app-sidebar">
+        <a class="brand" href="{{ url_for('main.dashboard') }}">
+          <span class="brand-symbol" aria-hidden="true">
+            <svg viewBox="0 0 32 32" role="img">
+              <path d="M25.8 5.2C15.2 5.5 8.3 8.5 6.4 15c-1.1 3.8 1.1 7 4.7 7.4 7.9.8 13.3-7.5 14.7-17.2Z"/>
+              <path class="brand-stem" d="M7.2 27c3.4-7.1 8.4-11.9 15.1-15.9"/>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>SmartAgri</strong>
+            <small>{{ t("AI agriculture assistant") }}</small>
+          </span>
+        </a>
+
+        <div class="profile-card">
+          <div class="avatar" aria-hidden="true">{{ "F" if current_user else "G" }}</div>
+          <div>
+            {% if current_user %}
+            <strong>{{ current_user.email }}</strong>
+            <span>{{ t("Farmer account") }}</span>
+            {% else %}
+            <strong>{{ t(experience_label) }}</strong>
+            <span>{{ t("Public guest · Karnataka focus") }}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <nav class="primary-nav" aria-label="Main navigation">
+          <span class="nav-section-label">{{ t("WORKSPACE") }}</span>
+          <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}"><span aria-hidden="true">⌂</span>{{ t("Dashboard") }}</a>
+          <a class="nav-link {% if active_page == 'yield-prediction' %}active{% endif %}" href="{{ url_for('main.yield_prediction') }}"><span aria-hidden="true">↗</span>{{ t("Yield Prediction") }}</a>
+          <a class="nav-link {% if active_page == 'crop-recommendation' %}active{% endif %}" href="{{ url_for('main.module_page', slug='crop-recommendation') }}"><span aria-hidden="true">✿</span>{{ t("Crop Recommendation") }}</a>
+          <a class="nav-link {% if active_page == 'weather-market' %}active{% endif %}" href="{{ url_for('main.module_page', slug='weather-market') }}"><span aria-hidden="true">☼</span>{{ t("Weather & Market Prices") }}</a>
+          <a class="nav-link {% if active_page == 'ai-assistant' %}active{% endif %}" href="{{ url_for('main.ai_assistant') }}"><span aria-hidden="true">✦</span>{{ t("AI Agriculture Assistant") }}</a>
+          <a class="nav-link {% if active_page == 'crop-calendar' %}active{% endif %}" href="{{ url_for('main.crop_calendar') }}"><span aria-hidden="true">▦</span>{{ t("Crop Calendar") }}</a>
+          <span class="nav-section-label nav-section-secondary">{{ t("PERSONAL") }}</span>
+          <a class="nav-link {% if active_page == 'history' %}active{% endif %}" href="{{ url_for('main.history') }}"><span aria-hidden="true">◷</span>{{ t("My History") }}</a>
+          <a class="nav-link {% if active_page == 'settings' %}active{% endif %}" href="{{ url_for('main.settings') }}"><span aria-hidden="true">⚙</span>{{ t("Settings") }}</a>
+          {% if current_user %}
+          <a class="nav-link {% if active_page == 'account' %}active{% endif %}" href="{{ url_for('main.account') }}"><span aria-hidden="true">◉</span>{{ t("My Account") }}</a>
+          {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+          <span class="status-dot"></span>
+          {{ t("SmartAgri workspace") }}
+        </div>
+      </aside>
+
+      <div class="mobile-scrim" data-close-menu></div>
+      <main class="main-area">
+        <header class="topbar">
+          <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar">
+            <span></span><span></span><span></span>
+          </button>
+          <div class="breadcrumb"><span>SmartAgri</span><span class="breadcrumb-separator">/</span><strong>{{ t(page_title) }}</strong></div>
+          <div class="topbar-right">
+            <form class="language-switcher" action="{{ url_for('main.change_language') }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label class="sr-only" for="nav-language">{{ t("Language") }}</label>
+              <select id="nav-language" name="language" aria-label="{{ t('Language') }}">
+                <option value="en" {% if language == "en" %}selected{% endif %}>EN</option>
+                <option value="kn" {% if language == "kn" %}selected{% endif %}>ಕನ್ನಡ</option>
+              </select>
+              <button type="submit" aria-label="{{ t('Save language') }}">↵</button>
+            </form>
+            <span class="region-chip"><span aria-hidden="true">⌖</span> {{ t("Karnataka focus") }}</span>
+            <span class="user-chip"><span class="user-chip-avatar">{{ 'F' if user_experience == 'farmer' else 'P' }}</span><span>{{ t(experience_label) }}</span></span>
+            {% if current_user %}
+            <form action="{{ url_for('main.logout') }}" method="post" class="logout-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-secondary button-small" type="submit">{{ t("Sign out") }}</button>
+            </form>
+            {% else %}
+            <a class="button button-secondary button-small" href="{{ url_for('main.login') }}">{{ t("Sign in") }}</a>
+            {% endif %}
+          </div>
+        </header>
+        <div class="page-content">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+          <p class="flash-message {% if category == 'error' %}flash-error{% endif %}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ t(message) }}</p>
+          {% endfor %}
+          {% endwith %}
+          {% block content %}{% endblock %}
+          <footer class="page-footer">
+            <span>SmartAgri · Public preview</span>
+            <span>Estimates and demo modules are not a substitute for expert agricultural advice.</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+    <script>
+      const menuButton = document.querySelector(".menu-toggle");
+      const closeMenu = () => {
+        document.body.classList.remove("menu-open");
+        menuButton.setAttribute("aria-expanded", "false");
+      };
+      menuButton.addEventListener("click", () => {
+        const isOpen = document.body.classList.toggle("menu-open");
+        menuButton.setAttribute("aria-expanded", String(isOpen));
+      });
+      document.querySelector("[data-close-menu]").addEventListener("click", closeMenu);
+      document.querySelectorAll(".nav-link").forEach((link) => link.addEventListener("click", closeMenu));
+    </script>
+  </body>
+</html>

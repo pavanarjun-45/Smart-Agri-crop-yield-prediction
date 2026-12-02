@@ -1,0 +1,73 @@
+{
+  "dataset_shape": {
+    "rows": 28242,
+    "columns": 8
+  },
+  "analysis_columns": [
+    "Area",
+    "Item",
+    "Year",
+    "hg/ha_yield",
+    "average_rain_fall_mm_per_year",
+    "pesticides_tonnes",
+    "avg_temp"
+  ],
+  "excluded_index_columns": [
+    "Unnamed: 0"
+  ],
+  "quality": {
+    "missing_cells": 0,
+    "duplicate_rows": 0,
+    "areas": 101,
+    "crops": 10,
+    "years": 23,
+    "year_min": 1990.0,
+    "year_max": 2013.0,
+    "nonfinite_numeric_values": {
+      "Year": 0,
+      "hg/ha_yield": 0,
+      "average_rain_fall_mm_per_year": 0,
+      "pesticides_tonnes": 0,
+      "avg_temp": 0
+    }
+  },
+  "yield_hg_per_ha": {
+    "mean": 77053.33209404434,
+    "median": 38295.0,
+    "standard_deviation": 84956.61289666744,
+    "minimum": 50.0,
+    "maximum": 501412.0
+  },
+  "iqr_outliers": {
+    "Year": {
+      "outlier_count": 0,
+      "lower_iqr_bound": 1975.5,
+      "upper_iqr_bound": 2027.5
+    },
+    "hg/ha_yield": {
+      "outlier_count": 2059,
+      "lower_iqr_bound": -107217.0,
+      "upper_iqr_bound": 231813.0
+    },
+    "average_rain_fall_mm_per_year": {
+      "outlier_count": 0,
+      "lower_iqr_bound": -1019.5,
+      "upper_iqr_bound": 3280.5
+    },
+    "pesticides_tonnes": {
+      "outlier_count": 1418,
+      "lower_iqr_bound": -68776.81999999999,
+      "upper_iqr_bound": 119166.69999999998
+    },
+    "avg_temp": {
+      "outlier_count": 34,
+      "lower_iqr_bound": 2.7562500000000014,
+      "upper_iqr_bound": 39.94625
+    }
+  },
+  "software": {
+    "python": "3.12.14",
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.7"
+  }
+}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">FARM PLANNING · PRIVATE TO THIS BROWSER</p>
+  <h1>{{ t("Crop Calendar") }}</h1>
+  <p>Plan and track your own farm activities by crop and date.</p>
+</section>
+
+<section class="notice notice-warning calendar-disclaimer" role="note">
+  <span class="notice-icon" aria-hidden="true">!</span>
+  <div>
+    <strong>Personal planner, not a planting recommendation</strong>
+    <p>Dates and activities are entered by you. SmartAgri does not generate sowing windows, crop stages, or harvest dates. Confirm plans with your local KVK or agricultural extension officer.</p>
+  </div>
+</section>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+  <p class="form-success" role="status">{{ t(message) }}</p>
+  {% endfor %}
+{% endwith %}
+
+{% if error %}
+<p class="form-error" role="alert">{{ t(error) }}</p>
+{% endif %}
+
+<div class="calendar-layout">
+  <section class="panel calendar-planner-panel" aria-labelledby="calendar-form-heading">
+    <div class="panel-heading">
+      <div>
+        <h2 id="calendar-form-heading">{{ t("Add a farm activity") }}</h2>
+        <p>Record a date you have planned or confirmed.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('main.crop_calendar') }}" class="calendar-task-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <div class="field">
+        <label for="calendar-crop">{{ t("Crop") }}</label>
+        <input id="calendar-crop" name="crop" type="text" maxlength="80" required value="{{ form_values.get('crop', '') }}" placeholder="e.g. Paddy">
+      </div>
+      <div class="field">
+        <label for="calendar-activity">{{ t("Activity") }}</label>
+        <select id="calendar-activity" name="activity" required>
+          <option value="">{{ t("Choose an activity") }}</option>
+          {% for activity in activities %}
+          <option value="{{ activity }}" {% if form_values.get('activity') == activity %}selected{% endif %}>{{ activity }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="calendar-date">{{ t("Your planned date") }}</label>
+        <input id="calendar-date" name="activity_date" type="date" required value="{{ form_values.get('activity_date', today) }}">
+      </div>
+      <div class="field">
+        <label for="calendar-notes">{{ t("Notes") }} <span class="calendar-optional">({{ t("optional") }})</span></label>
+        <textarea id="calendar-notes" name="notes" maxlength="500" rows="3" placeholder="Add your own reminder">{{ form_values.get('notes', '') }}</textarea>
+      </div>
+      <button class="button button-primary calendar-submit" type="submit">{{ t("Save activity") }}</button>
+    </form>
+    <p class="calendar-privacy">Activities are stored in the SmartAgri database and scoped to this browser; they are not account-synced.</p>
+  </section>
+
+  <section class="panel calendar-view-panel" aria-labelledby="month-heading">
+    <div class="calendar-month-heading">
+      <a class="button button-secondary calendar-month-nav" href="{{ url_for('main.crop_calendar', year=previous_month[0], month=previous_month[1]) }}" aria-label="{{ t('Previous month') }}">‹</a>
+      <h2 id="month-heading">{{ month_label }}</h2>
+      <a class="button button-secondary calendar-month-nav" href="{{ url_for('main.crop_calendar', year=next_month[0], month=next_month[1]) }}" aria-label="{{ t('Next month') }}">›</a>
+    </div>
+    <div class="calendar-weekdays" aria-hidden="true">
+      <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+    </div>
+    <div class="calendar-grid" role="grid" aria-labelledby="month-heading">
+      {% for week in weeks %}
+      <div class="calendar-week" role="row">
+        {% for day in week %}
+        <div class="calendar-day {% if not day.in_month %}calendar-day-outside{% endif %} {% if day.date.isoformat() == today %}calendar-day-today{% endif %}" role="gridcell" aria-label="{{ day.date.strftime('%A, %B') }} {{ day.date.day }}, {{ day.date.year }}">
+          <span class="calendar-day-number">{{ day.date.day }}</span>
+          {% for task in day.tasks %}
+          <article class="calendar-task">
+            <strong>{{ task.activity }}</strong>
+            <span>{{ task.crop }}</span>
+            {% if task.notes %}<small>{{ task.notes }}</small>{% endif %}
+            <form method="post" action="{{ url_for('main.delete_crop_calendar_task', task_id=task.id, year=year, month=month) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="calendar-delete" aria-label="{{ t('Remove') }} {{ task.activity }} for {{ task.crop }} on {{ day.date.isoformat() }}">{{ t("Remove") }}</button>
+            </form>
+          </article>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if not tasks %}
+    <p class="calendar-empty">{{ t("No activities are planned for this month yet. Add one using the form.") }}</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel calendar-sources-panel" aria-labelledby="calendar-sources-heading">
+  <p class="eyebrow">OFFICIAL AGRICULTURAL REFERENCES</p>
+  <h2 id="calendar-sources-heading">UAS Raichur package-of-practices guides</h2>
+  <p>These are crop practice documents, not verified district-by-season calendar schedules. Use them as references and confirm timing locally.</p>
+  <div class="calendar-source-links">
+    {% for reference in crop_references %}
+    <a href="{{ reference.url }}" target="_blank" rel="noopener noreferrer">{{ reference.label }} guide <span aria-hidden="true">↗</span></a>
+    {% endfor %}
+    <a href="{{ source_index }}" target="_blank" rel="noopener noreferrer">Browse all UAS Raichur guides <span aria-hidden="true">↗</span></a>
+  </div>
+</section>
+{% endblock %}

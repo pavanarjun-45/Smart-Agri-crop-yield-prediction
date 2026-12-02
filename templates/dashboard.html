@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">{{ t('FARMER AGRICULTURE WORKSPACE' if user_experience == 'farmer' else 'SMART AGRICULTURE WORKSPACE') }}</p>
+    <h1>{% if user_experience == 'farmer' %}{{ t("Your farm workspace") }}{% else %}{{ t("Good morning, grower") }} <span aria-hidden="true">🌱</span>{% endif %}</h1>
+    <p class="welcome-copy">{% if user_experience == 'farmer' %}{{ t("Farm-focused tools for Karnataka, with unavailable forecasts and diagnoses clearly identified.") }}{% else %}{{ t("Agriculture tools for more informed decisions, starting with Karnataka.") }}{% endif %}</p>
+  </div>
+  <span class="mode-badge"><span></span> {{ t(experience_label) }} · {{ t("Demo modules labelled") }}</span>
+</section>
+
+<section class="notice notice-warning" role="note">
+  <span class="notice-icon" aria-hidden="true">!</span>
+  <div>
+    <strong>{{ t("Yield estimates may be less reliable in unfamiliar regions") }}</strong>
+    <p>{{ t("The original model learned from the countries and regions in its training data. Results for unfamiliar regions may be less reliable, and neither model has been validated for Karnataka districts. Treat predictions as estimates, not guarantees.") }}</p>
+  </div>
+</section>
+
+<section class="section-block dashboard-summary-section" aria-labelledby="summary-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="summary-heading">{{ t("Your agriculture at a glance") }}</h2>
+      <p>{{ t("Saved activity for this account, plus the current status of connected tools.") if current_user else t("Saved activity for this browser, plus the current status of connected tools.") }}</p>
+    </div>
+  </div>
+  {% if dashboard_error %}
+  <p class="dashboard-data-error" role="alert">{{ t(dashboard_error) }}</p>
+  {% endif %}
+  <div class="dashboard-summary-grid">
+    <a class="summary-card" href="{{ url_for('main.history') }}">
+      <span class="summary-card-top">
+        <span class="summary-icon icon-green" aria-hidden="true">↗</span>
+        <span class="summary-label">{{ t("Total yield predictions") }}</span>
+      </span>
+      <strong class="summary-value">{% if dashboard_data %}{{ dashboard_data.yield_prediction_count }}{% else %}Unavailable{% endif %}</strong>
+      <span class="summary-detail">{{ t("Saved estimates for your account") if current_user else t("Saved estimates for this browser") }}</span>
+      <span class="summary-action">{{ t("View prediction history") }} <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="summary-card" href="{{ url_for('main.crop_recommendation') }}">
+      <span class="summary-card-top">
+        <span class="summary-icon icon-lime" aria-hidden="true">✿</span>
+        <span class="summary-label">{{ t("Crop recommendations") }}</span>
+      </span>
+      <strong class="summary-value">Yield ranking</strong>
+      <span class="summary-detail">{{ t("Existing yield model ranks crops; it is not Karnataka suitability advice.") }}</span>
+      <span class="summary-action">{{ t("Browse crop guides") }} <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="summary-card" href="{{ url_for('main.module_page', slug='weather-market') }}">
+      <span class="summary-card-top">
+        <span class="summary-icon icon-blue" aria-hidden="true">☼</span>
+        <span class="summary-label">{{ t("Current weather status") }}</span>
+      </span>
+      <strong class="summary-value">{% if dashboard_data and dashboard_data.latest_weather %}{{ dashboard_data.latest_weather.condition }} · {{ "{:g}".format(dashboard_data.latest_weather.temperature_c) }} °C{% else %}{{ t("No weather checks yet") }}{% endif %}</strong>
+      <span class="summary-detail">{% if dashboard_data %}{{ dashboard_data.weather_lookup_count }} saved provider lookups · {{ weather_status.status }}{% else %}{{ weather_status.status }}{% endif %}{% if dashboard_data and dashboard_data.latest_weather %} · {{ dashboard_data.latest_weather.location }} · {{ dashboard_data.latest_weather.observed_at }}{% endif %}</span>
+      <span class="summary-action">{{ t("Check weather") }} <span aria-hidden="true">→</span></span>
+    </a>
+  </div>
+</section>
+
+<section class="panel dashboard-location-panel" aria-labelledby="location-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="location-heading">{{ t("Your Karnataka location") }}</h2>
+      <p>{{ t("Save a district and optional taluk for weather queries. Provider results are checked to match Karnataka.") }}</p>
+    </div>
+  </div>
+  {% if profile_error %}<p class="form-error" role="alert">{{ t(profile_error) }}</p>{% endif %}
+  <form action="{{ url_for('main.save_location') }}" method="post" class="location-selector-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="profile-state">{{ t("State") }}</label>
+      <select id="profile-state" name="state" required>
+        <option value="Karnataka" selected>Karnataka</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="profile-district">{{ t("District") }}</label>
+      <select id="profile-district" name="district" required>
+        <option value="">Choose a Karnataka district</option>
+        {% for district in karnataka_districts %}
+        <option value="{{ district }}" {% if profile.district == district %}selected{% endif %}>{{ district }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="profile-taluk">{{ t("Taluk (optional)") }}</label>
+      <input id="profile-taluk" name="taluk" type="text" maxlength="80" value="{{ profile.taluk }}" placeholder="e.g., Lingasugur">
+    </div>
+    <button class="button button-primary" type="submit">{{ t("Save location") }}</button>
+  </form>
+</section>
+
+<section class="section-block" aria-labelledby="tools-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="tools-heading">{{ t("Agriculture tools") }}</h2>
+      <p>{{ t("Choose a workspace. Unconfigured services are clearly marked.") }}</p>
+    </div>
+  </div>
+  <div class="tool-grid">
+    <a class="tool-card tool-card-primary" href="{{ url_for('main.yield_prediction') }}">
+      <span class="tool-icon icon-green" aria-hidden="true">↗</span>
+      <span class="tool-status status-ready">MODEL READY</span>
+      <strong>Yield Prediction</strong>
+      <span class="tool-description">Use the original climate model (1990–2013) or the separate FAOSTAT model (through 2024).</span>
+      <span class="tool-action">Open predictor <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="tool-card" href="{{ url_for('main.crop_recommendation') }}">
+      <span class="tool-icon icon-lime" aria-hidden="true">✿</span>
+      <span class="tool-status status-ready">YIELD RANKING</span>
+      <strong>Crop Recommendation</strong>
+      <span class="tool-description">Rank crops with the existing yield model and browse official UAS Raichur guides.</span>
+      <span class="tool-action">View module <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="tool-card" href="{{ url_for('main.module_page', slug='weather-market') }}">
+      <span class="tool-icon icon-blue" aria-hidden="true">☼</span>
+      <span class="tool-status status-{{ 'ready' if market_api_configured else 'demo' }}">
+        {{ "WEATHER READY · MARKET CONFIGURED" if market_api_configured else "WEATHER READY · MARKET KEY REQUIRED" }}
+      </span>
+      <strong>Weather &amp; Market</strong>
+      <span class="tool-description">Live weather via Open-Meteo; mandi prices need a data.gov.in API key.</span>
+      <span class="tool-action">View module <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="tool-card" href="{{ url_for('main.ai_assistant') }}">
+      <span class="tool-icon icon-violet" aria-hidden="true">✦</span>
+      <span class="tool-status status-ready">LOCAL KNOWLEDGE BASE</span>
+      <strong>AI Assistant</strong>
+      <span class="tool-description">Source-linked guidance for a few topics; no LLM or live data.</span>
+      <span class="tool-action">View module <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="tool-card" href="{{ url_for('main.crop_calendar') }}">
+      <span class="tool-icon icon-orange" aria-hidden="true">▦</span>
+      <span class="tool-status status-ready">PERSONAL PLANNER</span>
+      <strong>Crop Calendar</strong>
+      <span class="tool-description">Create and track your own crop activities; no dates are auto-recommended.</span>
+      <span class="tool-action">Plan activities <span aria-hidden="true">→</span></span>
+    </a>
+    <a class="tool-card" href="{{ url_for('main.history') }}">
+      <span class="tool-icon icon-slate" aria-hidden="true">◷</span>
+      <span class="tool-status status-ready">HISTORY READY</span>
+      <strong>Prediction History</strong>
+      <span class="tool-description">Successful estimates are stored for this browser only.</span>
+      <span class="tool-action">View module <span aria-hidden="true">→</span></span>
+    </a>
+  </div>
+</section>
+
+<section class="section-block recent-activity-section" aria-labelledby="activity-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="activity-heading">{{ t("Recent Activity") }}</h2>
+      <p>{{ t("Saved predictions, planner actions, and successful weather lookups for your account.") if current_user else t("Saved predictions, planner actions, and successful weather lookups for this browser.") }}</p>
+    </div>
+    <a class="section-link" href="{{ url_for('main.history') }}">{{ t("View prediction history") }} <span aria-hidden="true">→</span></a>
+  </div>
+  {% if dashboard_error %}
+  <p class="activity-empty">{{ t("Activity is unavailable because saved records could not be loaded.") }}</p>
+  {% elif dashboard_data.recent_activity %}
+  <ol class="activity-list">
+    {% for activity in dashboard_data.recent_activity %}
+    <li class="activity-item">
+      <span class="activity-icon {% if activity.kind == 'calendar_task' %}icon-orange{% else %}icon-green{% endif %}" aria-hidden="true">{% if activity.kind == 'calendar_task' %}▦{% else %}↗{% endif %}</span>
+      <div class="activity-copy">
+        {% if activity.kind == 'calendar_task' %}
+        <strong>{{ t("Calendar activity saved") }} · {{ activity.crop }}</strong>
+        <span>{{ activity.calendar_activity }} planned for {{ activity.activity_date }}</span>
+        {% if activity.notes %}<span>{{ activity.notes }}</span>{% endif %}
+        {% elif activity.kind == 'weather_lookup' %}
+        <strong>{{ t("Weather lookup fetched") }} · {{ activity.area }}</strong>
+        <span>{{ activity.calendar_activity }} · provider observation {{ activity.activity_date }}</span>
+        {% if activity.notes %}<span>{{ activity.notes }}</span>{% endif %}
+        {% else %}
+        <strong>{{ t("FAOSTAT yield estimate saved" if activity.kind == 'faostat_yield' else "Climate-model yield estimate saved") }} · {{ activity.crop }}</strong>
+        <span>{{ activity.area }} · {{ activity.year }} · {{ "{:,.0f}".format(activity.yield_hg_per_ha) }} hg/ha estimate</span>
+        {% endif %}
+      </div>
+      {% if activity.created_at %}
+      <time class="activity-time" datetime="{{ activity.created_at }}">{{ activity.created_at|replace("T", " ")|replace("+00:00", " UTC") }}</time>
+      {% else %}
+      <span class="activity-time">Saved before activity timestamps were recorded</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="activity-empty">{{ t("No saved yield predictions, crop-calendar activities, or successful weather lookups are recorded for your account yet.") if current_user else t("No saved yield predictions, crop-calendar activities, or successful weather lookups are recorded for this browser yet.") }}</p>
+  {% endif %}
+  <p class="activity-privacy-note">{{ t("Successful weather lookups are stored with your account's activity.") if current_user else t("Successful weather lookups are stored with this browser's activity.") }}</p>
+</section>
+
+{% set original = dataset_info.original %}
+<section class="section-block dataset-section" aria-labelledby="dataset-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="dataset-heading">{{ t("Original Climate Model Coverage") }}</h2>
+      <p><strong>{{ t("Active model:") }}</strong> {{ original.model_name }} · trained on <code>{{ original.source_file }}</code></p>
+    </div>
+    <span class="coverage-label">ACTIVE CLIMATE MODEL</span>
+  </div>
+  <div class="coverage-grid">
+    <div class="coverage-card"><span>{{ t("Training records") }}</span><strong>{{ "{:,}".format(original.record_count) }}</strong><small>{{ original.source_label }}</small></div>
+    <div class="coverage-card"><span>Areas</span><strong>{{ original.area_count }}</strong><small>Country/region categories</small></div>
+    <div class="coverage-card"><span>{{ t("Crop categories") }}</span><strong>{{ original.crop_count }}</strong><small>Categories in the training data</small></div>
+    <div class="coverage-card"><span>{{ t("Year range") }}</span><strong>{{ original.year_min }}–{{ original.year_max }}</strong><small>Historical training years</small></div>
+  </div>
+  <div class="dataset-validation">
+    {% set geographic = original.validation.geographic %}
+    {% set time_holdout = original.validation.time %}
+    <strong>{{ t("Geographic validation") }} · {{ geographic.method }}</strong>
+    <p>Held out {{ geographic.area_count }} areas; fold-mean MAE {{ "{:,.0f}".format(geographic.fold_metrics.mae_hg_ha.mean) }} hg/ha, RMSE {{ "{:,.0f}".format(geographic.fold_metrics.rmse_hg_ha.mean) }} hg/ha, and R² {{ "%.3f"|format(geographic.fold_metrics.r2.mean) }} (SD {{ "%.3f"|format(geographic.fold_metrics.r2.std) }}). Lower performance on unseen areas means regional estimates may be less reliable.</p>
+    <strong>Time-based validation · {{ time_holdout.training_years[0] }}–{{ time_holdout.training_years[1] }} train, {{ time_holdout.test_years[0] }}–{{ time_holdout.test_years[1] }} test</strong>
+    <p>MAE {{ "{:,.0f}".format(time_holdout.metrics.mae_hg_ha) }} hg/ha, RMSE {{ "{:,.0f}".format(time_holdout.metrics.rmse_hg_ha) }} hg/ha, and R² {{ "%.3f"|format(time_holdout.metrics.r2) }}. These country/region results do not validate Karnataka districts.</p>
+  </div>
+  <p class="dataset-source">Source: {{ original.source_file }} · Full results: <a href="{{ url_for('main.yield_prediction') }}#model-performance">Model performance section</a>.</p>
+</section>
+
+{% set faostat = dataset_info.faostat %}
+<section class="section-block dataset-section" aria-labelledby="faostat-dataset-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="faostat-dataset-heading">{{ t("FAOSTAT Historical Model Coverage") }}</h2>
+      <p><strong>Separate model:</strong> {{ faostat.model_name }} · trained on official-flag yield records.</p>
+    </div>
+    <span class="coverage-label">LATEST SOURCE YEAR: {{ faostat.year_max }}</span>
+  </div>
+  <div class="coverage-grid">
+    <div class="coverage-card"><span>{{ t("Training records") }}</span><strong>{{ "{:,}".format(faostat.record_count) }}</strong><small>Official-only derived dataset</small></div>
+    <div class="coverage-card"><span>Reporting areas</span><strong>{{ faostat.area_count }}</strong><small>Country/region categories</small></div>
+    <div class="coverage-card"><span>{{ t("Crop categories") }}</span><strong>{{ faostat.crop_count }}</strong><small>Mapped FAOSTAT crops</small></div>
+    <div class="coverage-card"><span>{{ t("Year range") }}</span><strong>{{ faostat.year_min }}–{{ faostat.year_max }}</strong><small>Latest-year coverage is incomplete</small></div>
+  </div>
+  <div class="dataset-validation">
+    {% set geographic = faostat.validation.geographic %}
+    {% set time_holdout = faostat.validation.time %}
+    <strong>{{ t("Geographic validation") }} · {{ geographic.method }}</strong>
+    <p>Held out {{ geographic.area_count }} reporting areas; fold-mean MAE {{ "{:,.0f}".format(geographic.fold_metrics.mae_hg_ha.mean) }} hg/ha, RMSE {{ "{:,.0f}".format(geographic.fold_metrics.rmse_hg_ha.mean) }} hg/ha, and R² {{ "%.3f"|format(geographic.fold_metrics.r2.mean) }} (SD {{ "%.3f"|format(geographic.fold_metrics.r2.std) }}).</p>
+    <strong>Time-based validation · {{ time_holdout.training_years[0] }}–{{ time_holdout.training_years[1] }} train, {{ time_holdout.test_years[0] }}–{{ time_holdout.test_years[1] }} test</strong>
+    <p>MAE {{ "{:,.0f}".format(time_holdout.metrics.mae_hg_ha) }} hg/ha, RMSE {{ "{:,.0f}".format(time_holdout.metrics.rmse_hg_ha) }} hg/ha, and R² {{ "%.3f"|format(time_holdout.metrics.r2) }}. These historical country-level results are not a farm or district accuracy guarantee.</p>
+  </div>
+  <p class="dataset-source">Derived file: <code>{{ faostat.source_file }}</code> · Source: <a href="{{ faostat.source_url }}" target="_blank" rel="noopener noreferrer">FAOSTAT Crops and Livestock Products</a>.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">LIVE DATA · KARNATAKA</p>
+  <h1>{{ t("Weather & Market Prices") }}</h1>
+  <p>Weather is fetched live from Open-Meteo. Market prices are fetched from the official AGMARKNET dataset when a data.gov.in API key is configured. No sample values are shown.</p>
+</section>
+
+<section class="integration-grid live-integrations" aria-label="Provider status">
+  {% for integration in integrations %}
+  <article class="integration-card">
+    <div class="integration-card-heading">
+      <strong>{{ integration.name }}</strong>
+      <span class="tool-status status-{{ integration.status_kind }}">{{ integration.status }}</span>
+    </div>
+    <p>{{ integration.message }}</p>
+    {% if integration.slug == "weather" %}
+    <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Open-Meteo API details</a>
+    {% else %}
+    <a href="https://www.data.gov.in/" target="_blank" rel="noopener noreferrer">data.gov.in portal</a>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+<section class="panel crop-information-panel" aria-labelledby="crop-information-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="crop-information-heading">Relevant crop information</h2>
+      <p>Official UAS Raichur references available for selected crops; these are not weather-triggered recommendations.</p>
+    </div>
+  </div>
+  <div class="crop-reference-links">
+    {% for reference in crop_references %}
+    <a class="button button-secondary" href="{{ reference.url }}" target="_blank" rel="noopener noreferrer">{{ reference.label }} guide</a>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="live-data-grid">
+  <section class="panel live-data-panel" aria-labelledby="weather-heading">
+    <div class="panel-heading">
+      <div>
+        <h2 id="weather-heading">{{ t("Current weather") }}</h2>
+        <p>Live conditions and today's forecast for a Karnataka location.</p>
+      </div>
+      <span class="tool-status status-ready">LIVE QUERY</span>
+    </div>
+    <form id="weather-form">
+      <div class="form-grid location-selector-form">
+        <div class="field">
+          <label for="weather-state">{{ t("State") }}</label>
+          <select id="weather-state" name="state" required>
+            <option value="Karnataka" selected>Karnataka</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="weather-district">{{ t("District") }}</label>
+          <select id="weather-district" name="district" autocomplete="address-level2" required>
+            <option value="">Choose a Karnataka district</option>
+            {% for district in karnataka_districts %}
+            <option value="{{ district }}" {% if profile.district == district %}selected{% endif %}>{{ district }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="weather-taluk">{{ t("Taluk (optional)") }}</label>
+          <input id="weather-taluk" name="taluk" type="text" maxlength="80" value="{{ profile.taluk }}" placeholder="e.g., Lingasugur" autocomplete="address-level3">
+        </div>
+      </div>
+      <button class="button button-primary submit-button" type="submit">{{ t("Fetch live weather") }}</button>
+    </form>
+    <p id="weather-error" class="form-error" role="alert" hidden></p>
+    <div id="weather-result" class="live-result" aria-live="polite">
+      <p>Enter a location to request live weather. No data is shown until the provider returns a response.</p>
+    </div>
+  </section>
+
+  <section class="panel live-data-panel" aria-labelledby="market-heading">
+    <div class="panel-heading">
+      <div>
+        <h2 id="market-heading">{{ t("Mandi prices") }}</h2>
+        <p>Latest matching records reported by Karnataka markets.</p>
+      </div>
+      <span class="tool-status status-{{ 'ready' if market_api_configured else 'missing' }}">
+        {{ "API CONFIGURED" if market_api_configured else "API KEY REQUIRED" }}
+      </span>
+    </div>
+
+    {% if not market_api_configured %}
+    <div class="form-warning">
+      <strong>No live prices are available yet.</strong>
+      <ol>
+        <li><a href="https://www.data.gov.in/" target="_blank" rel="noopener noreferrer">Sign in or register at data.gov.in</a> and obtain an API key from your account.</li>
+        <li>From the repository root (the folder containing <code>.venv-smartagri</code>), run:
+          <pre><code>$env:SMARTAGRI_DATA_GOV_API_KEY = "your-key"
+Set-Location .\Predicting-Crop-Yields-Crop-Yield-Prediction-Enhancing-Agriculture-with-Machine-Learning-Hindi-master
+&amp; ..\.venv-smartagri\Scripts\python.exe app.py</code></pre>
+        </li>
+        <li>If SmartAgri is already running, stop it with Ctrl+C first. Keep the key in the local terminal—do not enter it in this page or commit it to source.</li>
+      </ol>
+      The API key is required for live mandi data; prices remain hidden until the server restarts with a configured key.
+    </div>
+    {% endif %}
+
+    <form id="market-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="market-commodity">{{ t("Commodity") }}</label>
+          <input id="market-commodity" name="commodity" type="text" maxlength="80" placeholder="e.g., Tomato" required {% if not market_api_configured %}disabled{% endif %}>
+        </div>
+        <div class="field">
+          <label for="market-district">{{ t("District (optional)") }}</label>
+          <select id="market-district" name="district" {% if not market_api_configured %}disabled{% endif %}>
+            <option value="">All Karnataka districts</option>
+            {% for district in karnataka_districts %}
+            <option value="{{ district }}" {% if profile.district == district %}selected{% endif %}>{{ district }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button class="button button-primary submit-button" type="submit" {% if not market_api_configured %}disabled{% endif %}>{{ t("Fetch mandi prices") }}</button>
+    </form>
+    <p id="market-error" class="form-error" role="alert" hidden></p>
+    <div id="market-result" class="live-result" aria-live="polite">
+      <p>Source dates may lag today. A result appears only after a successful provider response.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+  const weatherForm = document.getElementById("weather-form");
+  const weatherError = document.getElementById("weather-error");
+  const weatherResult = document.getElementById("weather-result");
+  const marketForm = document.getElementById("market-form");
+  const marketError = document.getElementById("market-error");
+  const marketResult = document.getElementById("market-result");
+
+  function showError(element, message) {
+    element.textContent = message;
+    element.hidden = !message;
+  }
+
+  async function requestJson(url) {
+    const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error("The service returned an unreadable response.");
+    }
+    if (!response.ok) {
+      throw new Error(payload.error || `Request failed (${response.status}).`);
+    }
+    return payload;
+  }
+
+  function addWeatherStat(container, label, value) {
+    const item = document.createElement("div");
+    item.className = "weather-stat";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const result = document.createElement("strong");
+    result.textContent = value;
+    item.append(name, result);
+    container.append(item);
+  }
+
+  function renderWeather(data) {
+    weatherResult.replaceChildren();
+    const heading = document.createElement("h3");
+    heading.textContent = data.location;
+    const conditions = document.createElement("p");
+    conditions.className = "live-result-meta";
+    conditions.textContent = `${data.current.condition} · Observed ${data.observed_at} (${data.timezone})`;
+    const stats = document.createElement("div");
+    stats.className = "weather-stats";
+    addWeatherStat(stats, "Temperature", `${data.current.temperature} ${data.current_units.temperature}`);
+    addWeatherStat(stats, "Feels like", `${data.current.apparent_temperature} ${data.current_units.apparent_temperature}`);
+    addWeatherStat(stats, "Humidity", `${data.current.relative_humidity} ${data.current_units.relative_humidity}`);
+    addWeatherStat(stats, "Rain now", `${data.current.precipitation} ${data.current_units.precipitation}`);
+    addWeatherStat(stats, "Wind", `${data.current.wind_speed} ${data.current_units.wind_speed}`);
+    addWeatherStat(stats, "Today's high / low", `${data.today.maximum_temperature} / ${data.today.minimum_temperature} ${data.today_units.temperature}`);
+    addWeatherStat(stats, "Today's rain chance", `${data.today.precipitation_probability_max} ${data.today_units.precipitation_probability}`);
+    const source = document.createElement("p");
+    source.className = "live-result-meta";
+    source.textContent = `Retrieved ${data.retrieved_at} · Source: ${data.source}`;
+    const alertHeading = document.createElement("h3");
+    alertHeading.textContent = "Weather-based agriculture alerts";
+    const alerts = document.createElement("div");
+    alerts.className = "weather-alert-list";
+    (data.alerts || []).forEach((alert) => {
+      const item = document.createElement("div");
+      item.className = `weather-alert weather-alert-${alert.level}`;
+      item.innerHTML = `<strong>${alert.title}</strong><span>${alert.message}</span>`;
+      alerts.append(item);
+    });
+    const forecastHeading = document.createElement("h3");
+    forecastHeading.textContent = `Hourly forecast · ${data.today.date} onward`;
+    const forecast = document.createElement("div");
+    forecast.className = "hourly-forecast-grid";
+    data.hourly_forecast.forEach((hour) => {
+      addWeatherStat(
+        forecast,
+        `${hour.time} · ${hour.condition}`,
+        `${hour.temperature} ${data.hourly_units.temperature} · rain ${hour.precipitation_probability}${data.hourly_units.precipitation_probability}`
+      );
+    });
+    weatherResult.append(heading, conditions, stats, alertHeading, alerts, forecastHeading, forecast, source);
+    if (data.history_warning) {
+      const warning = document.createElement("p");
+      warning.className = "form-warning";
+      warning.textContent = data.history_warning;
+      weatherResult.append(warning);
+    }
+  }
+
+  weatherForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showError(weatherError, "");
+    const button = weatherForm.querySelector("button[type=submit]");
+    button.disabled = true;
+    button.textContent = "Fetching live weather…";
+    try {
+      const values = new FormData(weatherForm);
+      const query = new URLSearchParams({
+        state: values.get("state").toString().trim(),
+        district: values.get("district").toString().trim(),
+        taluk: values.get("taluk").toString().trim()
+      });
+      renderWeather(await requestJson(`{{ url_for('main.weather_api') }}?${query}`));
+    } catch (error) {
+      showError(weatherError, error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Fetch live weather";
+    }
+  });
+
+  function renderMarketPrices(data) {
+    marketResult.replaceChildren();
+    const summary = document.createElement("p");
+    summary.className = "live-result-meta";
+    summary.textContent = `${data.record_count} records · Retrieved ${data.retrieved_at} · Source: ${data.source}`;
+    marketResult.append(summary);
+    if (data.records.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "The provider returned no matching records. Try another commodity or district.";
+      marketResult.append(empty);
+      return;
+    }
+    const wrapper = document.createElement("div");
+    wrapper.className = "market-table-wrap";
+    const table = document.createElement("table");
+    table.className = "market-table";
+    const headers = ["Date", "District", "Market", "Variety", "Min ₹/qtl", "Max ₹/qtl", "Modal ₹/qtl"];
+    const keys = ["arrival_date", "district", "market", "variety", "min_price", "max_price", "modal_price"];
+    const head = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    headers.forEach((label) => {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      headerRow.append(cell);
+    });
+    head.append(headerRow);
+    const body = document.createElement("tbody");
+    data.records.forEach((record) => {
+      const row = document.createElement("tr");
+      keys.forEach((key) => {
+        const cell = document.createElement("td");
+        cell.textContent = record[key] || "Not reported";
+        row.append(cell);
+      });
+      body.append(row);
+    });
+    table.append(head, body);
+    wrapper.append(table);
+    marketResult.append(wrapper);
+  }
+
+  marketForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showError(marketError, "");
+    const button = marketForm.querySelector("button[type=submit]");
+    button.disabled = true;
+    button.textContent = "Fetching market prices…";
+    try {
+      const values = new FormData(marketForm);
+      const query = new URLSearchParams({
+        commodity: values.get("commodity").toString().trim(),
+        district: values.get("district").toString().trim()
+      });
+      renderMarketPrices(await requestJson(`{{ url_for('main.market_prices_api') }}?${query}`));
+    } catch (error) {
+      showError(marketError, error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Fetch mandi prices";
+    }
+  });
+</script>
+{% endblock %}

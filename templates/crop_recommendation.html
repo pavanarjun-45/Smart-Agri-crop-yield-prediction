@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">ML YIELD RANKING · OFFICIAL REFERENCE SUPPORT</p>
+  <h1>Crop Recommendation</h1>
+  <p>Rank supported crops by the existing climate yield model, then review an official crop guide.</p>
+</section>
+
+<section class="notice notice-warning" role="note">
+  <span class="notice-icon" aria-hidden="true">!</span>
+  <div>
+    <strong>This is a yield ranking, not a Karnataka crop-suitability recommendation</strong>
+    <p>The result uses the existing 1990–2013 climate model. It does not replace district, soil, season, market, water or agronomic analysis. Confirm any crop choice with a local KVK or agricultural extension officer.</p>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="crop-ranking-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="crop-ranking-heading">ML crop yield ranking</h2>
+      <p>Uses the Original Climate Model and supported country/region categories.</p>
+    </div>
+  </div>
+  {% if error %}
+  <div class="form-error" role="alert">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="{{ url_for('main.crop_recommendation') }}" class="yield-form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="ranking-area">Country or region <span class="required-mark">*</span></label>
+      <select id="ranking-area" name="Area" required>
+        <option value="">Choose a supported area</option>
+        {% for area in areas %}
+        <option value="{{ area }}" {% if form_values.get('Area') == area %}selected{% endif %}>{{ area }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="ranking-year">Year <span class="required-mark">*</span></label>
+      <input id="ranking-year" name="Year" type="number" min="1990" max="2013" value="{{ form_values.get('Year', '2013') }}" required>
+    </div>
+    <div class="field">
+      <label for="ranking-rainfall">Annual rainfall (mm) <span class="required-mark">*</span></label>
+      <input id="ranking-rainfall" name="average_rain_fall_mm_per_year" type="number" min="51" max="3240" step="0.01" value="{{ form_values.get('average_rain_fall_mm_per_year', '') }}" required>
+    </div>
+    <div class="field">
+      <label for="ranking-pesticides">Pesticides used (tonnes) <span class="required-mark">*</span></label>
+      <input id="ranking-pesticides" name="pesticides_tonnes" type="number" min="0.04" max="367778" step="0.01" value="{{ form_values.get('pesticides_tonnes', '') }}" required>
+    </div>
+    <div class="field">
+      <label for="ranking-temperature">Average temperature (°C) <span class="required-mark">*</span></label>
+      <input id="ranking-temperature" name="avg_temp" type="number" min="1.3" max="30.65" step="0.01" value="{{ form_values.get('avg_temp', '') }}" required>
+    </div>
+    <div class="yield-form-action">
+      <button class="button button-primary" type="submit">Rank crops <span aria-hidden="true">→</span></button>
+    </div>
+  </form>
+
+  {% if ranking %}
+  <div class="ranking-results" role="status">
+    <h3>Top model yield estimates</h3>
+    <p>Higher estimated yield does not prove that a crop is suitable or profitable.</p>
+    <ol class="crop-ranking-list">
+      {% for item in ranking %}
+      <li>
+        <strong>{{ item.crop }}</strong>
+        <span>{{ "%.1f"|format(item.yield_hg_per_ha) }} hg/ha · {{ "%.3f"|format(item.yield_tonnes_per_ha) }} tonnes/ha</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+</section>
+
+<section class="panel reference-panel" aria-labelledby="crop-reference-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="crop-reference-heading">Find an official crop guide</h2>
+      <p>Choose a crop to open its published reference PDF.</p>
+    </div>
+    <span class="tool-status status-demo">DEMO MODE</span>
+  </div>
+
+  {% if error %}
+  <div class="form-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form action="{{ url_for('main.crop_recommendation') }}" method="get" class="reference-form">
+    <div class="field">
+      <label for="crop">Crop</label>
+      <select id="crop" name="crop" required>
+        <option value="" disabled {% if not source %}selected{% endif %}>Choose a crop guide</option>
+        {% for reference in references %}
+        <option value="{{ reference.key }}" {% if source and source.key == reference.key %}selected{% endif %}>{{ reference.label }}</option>
+        {% endfor %}
+      </select>
+      <small>Only crops with a listed guide are available in this lookup.</small>
+    </div>
+    <button class="button button-primary" type="submit">Open crop reference <span aria-hidden="true">→</span></button>
+  </form>
+
+  {% if source %}
+  <div class="reference-result" role="status">
+    <span class="answer-label">OFFICIAL REFERENCE · UAS RAICHUR</span>
+    <h3>{{ source.title }}</h3>
+    <p>This is a source link, not an app-generated crop recommendation. The source index does not establish that this guide is current or suitable for every Karnataka district.</p>
+    <a class="button button-secondary" href="{{ source.url }}" target="_blank" rel="noopener noreferrer">Open university PDF</a>
+  </div>
+  {% endif %}
+
+  <p class="reference-index">Source directory: <a href="{{ source_index }}" target="_blank" rel="noopener noreferrer">University of Agricultural Sciences Raichur — Package of Practices</a></p>
+</section>
+{% endblock %}

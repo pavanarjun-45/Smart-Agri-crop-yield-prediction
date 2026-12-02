@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">{% if current_user %}ACCOUNT PREFERENCES{% else %}{{ t("LOCAL PREFERENCE · NO ACCOUNT REQUIRED") }}{% endif %}</p>
+  <h1>{{ t("Settings") }}</h1>
+  <p>Choose your workspace experience and language. Preferences are stored with {{ preference_scope }}.</p>
+</section>
+
+<section class="panel settings-panel" aria-labelledby="experience-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="experience-heading">{{ t("Choose your experience") }}</h2>
+      <p>{{ t("Both views show the same verified tools and limitations.") }}</p>
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="form-error" role="alert">{{ t(error) }}</div>
+  {% endif %}
+  {% if notice %}
+  <div class="form-success" role="status">{{ t(notice) }}</div>
+  {% endif %}
+
+  <form action="{{ url_for('main.settings') }}" method="post" class="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset class="experience-options">
+      <legend>Experience</legend>
+      {% for option in experience_options %}
+      <label class="experience-option {% if experience == option.value %}selected{% endif %}">
+        <input
+          type="radio"
+          name="experience"
+          value="{{ option.value }}"
+          {% if experience == option.value %}checked{% endif %}
+          required
+        >
+        <span>
+          <strong>{{ t(option.label) }}</strong>
+          <small>{{ t(option.description) }}</small>
+        </span>
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    <div class="field settings-language">
+      <label for="language">{{ t("Language") }}</label>
+      <select id="language" name="language" required>
+        <option value="en" {% if language == "en" %}selected{% endif %}>{{ t("English") }}</option>
+        <option value="kn" {% if language == "kn" %}selected{% endif %}>{{ t("Kannada") }}</option>
+      </select>
+      <small>{{ t("Common navigation, dashboard headings and settings are available in Kannada. Some detailed guidance remains in English.") }}</small>
+    </div>
+
+    <div class="settings-region">
+      <strong>{{ t("Current focus region") }}</strong>
+      <span>Karnataka</span>
+      <small>{{ t("District-level personalization is not configured in this preview.") }}</small>
+    </div>
+
+    <button class="button button-primary" type="submit">{{ t("Save preference") }}</button>
+  </form>
+
+  <p class="settings-privacy">{% if current_user %}These preferences are attached to your account. Your language choice is used when you sign in again.{% else %}This saves your experience and language to this browser. Create a farmer account to keep preferences and prediction history across devices.{% endif %}</p>
+</section>
+{% endblock %}

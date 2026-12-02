@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">{% if mode == "register" %}{{ t("FARMER ACCOUNT") }}{% else %}{{ t("PRIVATE ACCOUNT ACCESS") }}{% endif %}</p>
+  <h1>{{ t(page_title) }}</h1>
+  <p>
+    {% if mode == "register" %}
+    {{ t("Create a farmer account to keep your history and preferences private across devices.") }}
+    {% else %}
+    {{ t("Sign in to view your account-owned predictions, activity, and saved preferences.") }}
+    {% endif %}
+  </p>
+</section>
+
+<section class="panel auth-panel" aria-labelledby="auth-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="auth-heading">{{ t(page_title) }}</h2>
+      <p>{% if mode == "register" %}{{ t("Public browsing remains available without an account.") }}{% else %}{{ t("Your password is stored as a secure hash.") }}{% endif %}</p>
+    </div>
+  </div>
+  {% if error %}
+  <div class="form-error" role="alert">{{ t(error) }}</div>
+  {% endif %}
+  <form method="post" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="auth-email">{{ t("Email address") }}</label>
+      <input id="auth-email" name="email" type="email" maxlength="254" autocomplete="email" required value="{{ email }}">
+    </div>
+    <div class="field">
+      <label for="auth-password">{{ t("Password") }}</label>
+      <input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" required>
+      {% if mode == "register" %}<small>{{ t("Use 8 to 128 characters.") }}</small>{% endif %}
+    </div>
+    {% if mode == "register" %}
+    <div class="field">
+      <label for="auth-password-confirmation">{{ t("Confirm password") }}</label>
+      <input id="auth-password-confirmation" name="password_confirmation" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    </div>
+    {% endif %}
+    <button class="button button-primary" type="submit">
+      {% if mode == "register" %}{{ t("Create farmer account") }}{% else %}{{ t("Sign in") }}{% endif %}
+    </button>
+  </form>
+  <p class="auth-switch">
+    {% if mode == "register" %}
+    {{ t("Already have an account?") }} <a href="{{ url_for('main.login') }}">{{ t("Sign in") }}</a>
+    {% else %}
+    {{ t("Need a farmer account?") }} <a href="{{ url_for('main.register') }}">{{ t("Register") }}</a>
+    {% endif %}
+  </p>
+</section>
+{% endblock %}

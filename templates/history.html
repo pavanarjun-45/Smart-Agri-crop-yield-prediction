@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">{{ t("ACCOUNT-SCOPED HISTORY") if current_user else t("BROWSER-SCOPED HISTORY") }}</p>
+  <h1>{{ t("Prediction History") }}</h1>
+  <p>{{ t("Successful estimates saved to your account. Guest history stays in this browser.") if current_user else t("Successful estimates saved to this browser.") }}</p>
+</section>
+
+<section class="panel history-panel" aria-labelledby="history-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="history-heading">{{ t("Your recent yield estimates") }}</h2>
+      <p>{{ t("Newest first · up to 100 entries · timestamps shown in UTC") }}</p>
+    </div>
+    <span class="form-step">SQLITE</span>
+  </div>
+
+  <form method="get" action="{{ url_for('main.history') }}" class="history-filters">
+    <div class="field">
+      <label for="history-search">{{ t("Search crop or location") }}</label>
+      <input id="history-search" name="q" type="search" maxlength="80" value="{{ search_query }}" placeholder="e.g. Maize or India">
+    </div>
+    <div class="field">
+      <label for="history-model">{{ t("Model") }}</label>
+      <select id="history-model" name="model">
+        <option value="all" {% if model_filter == "all" %}selected{% endif %}>{{ t("All models") }}</option>
+        <option value="original" {% if model_filter == "original" %}selected{% endif %}>{{ t("Original Climate Model") }}</option>
+        <option value="faostat" {% if model_filter == "faostat" %}selected{% endif %}>FAOSTAT</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="history-year">{{ t("Year") }}</label>
+      <input id="history-year" name="year" type="number" min="1900" max="2100" value="{{ year_filter }}">
+    </div>
+    <button class="button button-primary" type="submit">{{ t("Apply filters") }}</button>
+    <a class="button button-secondary" href="{{ url_for('main.history') }}">{{ t("Clear") }}</a>
+  </form>
+
+  {% if history_error %}
+  <div class="form-error" role="alert">{{ t(history_error) }}</div>
+  {% elif predictions %}
+  <div class="history-table-wrap">
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t("Saved (UTC)") }}</th>
+          <th scope="col">{{ t("Crop and area") }}</th>
+          <th scope="col">{{ t("Year") }}</th>
+          <th scope="col">{{ t("Model") }}</th>
+          <th scope="col">{{ t("Inputs") }}</th>
+          <th scope="col">{{ t("Estimate") }}</th>
+          <th scope="col">{{ t("Report") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for prediction in predictions %}
+        <tr>
+          <td>{{ prediction.created_at }}</td>
+          <td><strong>{{ prediction.crop }}</strong><span>{{ prediction.area }}</span></td>
+          <td>{{ prediction.year }}</td>
+          <td>
+            {{ prediction.model }}
+            <small>{{ "Original six-input model" if prediction.report_model == "original" else "FAOSTAT official-yield model" }}</small>
+          </td>
+          <td>
+            {% if prediction.report_model == "faostat" %}
+            <span>Official FAOSTAT yield records only</span>
+            <span>No climate inputs used</span>
+            {% else %}
+            <span>{{ "{:,.0f}".format(prediction.rainfall_mm) }} mm rain</span>
+            <span>{{ "{:,.2f}".format(prediction.pesticide_tonnes) }} tonnes pesticides</span>
+            <span>{{ "{:.2f}".format(prediction.avg_temp_c) }} °C average temperature</span>
+            {% endif %}
+          </td>
+          <td><strong>{{ "{:,.0f}".format(prediction.yield_hg_per_ha) }} hg/ha</strong></td>
+          <td><a href="{{ url_for('main.download_prediction_report', model=prediction.report_model, record_id=prediction.id) }}">{{ t("Download PDF") }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="history-empty">
+    <span class="empty-icon" aria-hidden="true">◷</span>
+    <h3>{{ t("No saved predictions yet") }}</h3>
+    <p>After a successful estimate, it will appear here for this browser.</p>
+    <a class="button button-primary" href="{{ url_for('main.yield_prediction') }}">Open yield predictor</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

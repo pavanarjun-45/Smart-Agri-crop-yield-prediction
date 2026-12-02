@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">HISTORICAL CROP YIELD · TWO MODEL PATHS</p>
+  <h1>{{ t("Crop Yield Prediction") }}</h1>
+  <p>{{ t("Use the official-data model for supported historical years through 2024, or keep using the original climate-input model through 2013.") }}</p>
+</section>
+
+<section class="panel model-choice-panel" aria-labelledby="model-choice-heading">
+  <fieldset class="model-choice-cards">
+    <legend id="model-choice-heading">{{ t("Choose a prediction model") }}</legend>
+    <label class="model-select-card {% if selected_model == 'original' %}selected{% endif %}">
+      <input type="radio" name="yield-model-choice" value="original" {% if selected_model == "original" %}checked{% endif %}>
+      <span class="model-card-copy">
+        <span class="model-card-overline">EXISTING CLIMATE MODEL</span>
+        <strong>Original Climate Model</strong>
+        <span>1990–2013 · Decision Tree Regressor</span>
+        <small>Use year, country/region, crop, annual rainfall, pesticide use, and average temperature with the original fitted preprocessor.</small>
+        <small class="model-use-when"><strong>Use this when:</strong> you have the climate inputs and need an estimate within the original model's historical period.</small>
+      </span>
+      <span class="model-card-period">1990–2013</span>
+    </label>
+    <label class="model-select-card {% if selected_model == 'faostat' %}selected{% endif %}">
+      <input type="radio" name="yield-model-choice" value="faostat" {% if selected_model == "faostat" %}checked{% endif %}>
+      <span class="model-card-copy">
+        <span class="model-card-overline">HISTORICAL FAOSTAT DATA</span>
+        <strong>FAOSTAT Historical Model</strong>
+        <span>1990–{{ faostat_max_year }} · Random Forest</span>
+        <small>Use year, supported country/region, and crop only. This is a historical estimate, not a future forecast; climate inputs are not used.</small>
+        <small class="model-use-when"><strong>Use this when:</strong> you need a country/region historical estimate and the selected year and crop are supported by FAOSTAT.</small>
+      </span>
+      <span class="model-card-period">{{ faostat_min_year }}–{{ faostat_max_year }}</span>
+    </label>
+  </fieldset>
+  <p class="model-choice-help">Each model keeps its own supported inputs, preprocessing, dataset, and validation results.</p>
+</section>
+
+<div class="yield-model-panel" id="faostat-model-panel" data-yield-model-panel="faostat" {% if selected_model != "faostat" %}hidden{% endif %}>
+<section class="panel prediction-form-panel" aria-labelledby="faostat-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">OFFICIAL FAOSTAT DATA · RANDOM FOREST</p>
+      <h2 id="faostat-heading">{{ t("Updated historical yield model") }}</h2>
+      <p>Uses year, country or region, and crop. No climate inputs are inferred.</p>
+    </div>
+    <span class="form-step">{{ faostat_min_year }}–{{ faostat_max_year }}</span>
+  </div>
+
+  <div class="notice notice-warning" role="note">
+    <span class="notice-icon" aria-hidden="true">!</span>
+    <div>
+      <strong>Historical estimates only</strong>
+      <p>The sourced FAOSTAT file contains official yield figures through {{ faostat_max_year }}. Later annual yield data is not present in this release, so years after {{ faostat_max_year }} are not accepted. This model is country-level, not a farm or district forecast. <a href="https://www.fao.org/faostat/en/#data/QCL" target="_blank" rel="noopener noreferrer">View FAOSTAT source</a>.</p>
+    </div>
+  </div>
+
+  {% if faostat_error %}
+  <div id="faostat-prediction-error" class="form-error" role="alert" aria-live="assertive">{{ t(faostat_error) }}</div>
+  {% endif %}
+  {% if faostat_history_warning %}
+  <div class="form-warning" role="status">{{ t(faostat_history_warning) }}</div>
+  {% endif %}
+
+  <form class="yield-model-form" action="{{ url_for('main.faostat_predict') }}" method="post" {% if faostat_error %}aria-describedby="faostat-prediction-error"{% endif %}>
+    <p class="required-fields-note"><span aria-hidden="true">*</span> {{ t("Required field") }}</p>
+    <div class="form-grid">
+      <div class="field">
+        <label for="faostat-Year">{{ t("Year") }} <span class="required-marker" aria-hidden="true">*</span></label>
+        <input id="faostat-Year" type="number" name="Year" min="{{ faostat_min_year }}" max="{{ faostat_max_year }}" step="1" value="{{ faostat_form_values.get('Year', faostat_max_year) }}" required>
+        <small>Verified source range: {{ faostat_min_year }}–{{ faostat_max_year }}</small>
+      </div>
+      <div class="field">
+        <label for="faostat-Area">{{ t("Country or region") }} <span class="required-marker" aria-hidden="true">*</span></label>
+        <select id="faostat-Area" name="Area" required>
+          <option value="" disabled {% if not faostat_form_values.get('Area') %}selected{% endif %}>{{ t("Choose a supported area") }}</option>
+          {% for area in faostat_areas %}
+          <option value="{{ area }}" {% if faostat_form_values.get('Area', '')|lower == area|lower %}selected{% endif %}>{{ area }}</option>
+          {% endfor %}
+        </select>
+        <small>National or regional FAOSTAT reporting area</small>
+      </div>
+      <div class="field">
+        <label for="faostat-Item">{{ t("Crop") }} <span class="required-marker" aria-hidden="true">*</span></label>
+        <select id="faostat-Item" name="Item" required>
+          <option value="" disabled {% if not faostat_form_values.get('Item') %}selected{% endif %}>{{ t("Choose a supported crop") }}</option>
+          {% for item in faostat_crops %}
+          <option value="{{ item }}" {% if faostat_form_values.get('Item', '')|lower == item|lower %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+        <small>Available crops update for the selected country/region; unsupported combinations cannot be submitted.</small>
+      </div>
+    </div>
+    <button class="button button-primary submit-button" type="submit" data-loading-text="Estimating historical yield...">
+      <span class="button-label">{{ t("Estimate historical yield") }} <span aria-hidden="true">→</span></span>
+      <span class="button-spinner" aria-hidden="true" hidden></span>
+    </button>
+  </form>
+
+  {% if faostat_prediction is not none %}
+  <section class="prediction-result" aria-live="polite" aria-labelledby="faostat-result-heading">
+    <div class="prediction-result-main">
+      <span class="result-label">FAOSTAT HISTORICAL ESTIMATE</span>
+      <h2 id="faostat-result-heading">{{ "{:,.0f}".format(faostat_prediction) }} <small>hg/ha</small></h2>
+      <dl class="prediction-result-details">
+        <div><dt>Crop</dt><dd>{{ faostat_form_values.get('Item', 'Not provided') }}</dd></div>
+        <div><dt>Country or region</dt><dd>{{ faostat_form_values.get('Area', 'Not provided') }}</dd></div>
+        <div><dt>Year</dt><dd>{{ faostat_form_values.get('Year', 'Not provided') }}</dd></div>
+        <div><dt>Selected model</dt><dd>FAOSTAT Historical Random Forest</dd></div>
+      </dl>
+      <p>This is a country/region-level historical estimate—not the official observed value, a future forecast, or a farm-level prediction. No calibrated uncertainty range is available.</p>
+    </div>
+    <span class="result-symbol" aria-hidden="true">↗</span>
+  </section>
+  {% if faostat_record_id %}
+  <a class="button button-secondary report-download" href="{{ url_for('main.download_prediction_report', model='faostat', record_id=faostat_record_id) }}">Download prediction report (PDF)</a>
+  {% endif %}
+  {% endif %}
+</section>
+</div>
+
+<script id="faostat-crops-by-area" type="application/json">{{ faostat_crops_by_area|tojson }}</script>
+<script>
+  (() => {
+    const areaSelect = document.getElementById("faostat-Area");
+    const cropSelect = document.getElementById("faostat-Item");
+    const availability = JSON.parse(
+      document.getElementById("faostat-crops-by-area").textContent
+    );
+    const updateCrops = () => {
+      const available = new Set(availability[areaSelect.value] || []);
+      for (const option of cropSelect.options) {
+        if (!option.value) continue;
+        option.disabled = !available.has(option.value);
+        option.hidden = option.disabled;
+      }
+      if (cropSelect.value && !available.has(cropSelect.value)) {
+        cropSelect.value = "";
+      }
+    };
+    areaSelect.addEventListener("change", updateCrops);
+    updateCrops();
+  })();
+</script>
+
+<div class="yield-model-panel" id="original-model-panel" data-yield-model-panel="original" {% if selected_model != "original" %}hidden{% endif %}>
+<section class="notice notice-warning" role="note">
+  <span class="notice-icon" aria-hidden="true">!</span>
+  <div>
+    <strong>Original-model geographic limitation</strong>
+    <p>The original Decision Tree uses country-level inputs and has no Karnataka district features. Its five-fold area-held-out validation had mean R² 0.401 (SD 0.113); its shuffled-fold mean was 0.980 (SD 0.003). These results do not validate Karnataka-specific estimates.</p>
+  </div>
+</section>
+
+<div class="prediction-layout">
+  <section class="panel prediction-form-panel" aria-labelledby="form-heading">
+    <div class="panel-heading">
+      <div>
+        <h2 id="form-heading">{{ t("Original climate-input model") }}</h2>
+        <p>Preserved model; use only the 1990–2013 training period.</p>
+      </div>
+      <span class="form-step">1990–2013</span>
+    </div>
+
+    {% if error %}
+      <div id="original-prediction-error" class="form-error" role="alert" aria-live="assertive">{{ t(error) }}</div>
+    {% endif %}
+    {% if history_warning %}
+    <div class="form-warning" role="status">{{ history_warning }}</div>
+    {% endif %}
+
+    <form class="yield-model-form" action="{{ url_for('main.predict') }}" method="post" {% if error %}aria-describedby="original-prediction-error"{% endif %}>
+      <p class="required-fields-note"><span aria-hidden="true">*</span> {{ t("Required field") }}</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="Year">{{ t("Year") }} <span class="required-marker" aria-hidden="true">*</span></label>
+          <input id="Year" type="number" name="Year" min="1990" max="2013" step="1" value="{{ form_values.get('Year', '2013') }}" placeholder="1990–2013" required>
+          <small>Original model training range: 1990–2013</small>
+        </div>
+        <div class="field">
+          <label for="Area">{{ t("Country or region") }} <span class="required-marker" aria-hidden="true">*</span></label>
+          <select id="Area" name="Area" required>
+            <option value="" disabled {% if not form_values.get('Area') %}selected{% endif %}>{{ t("Choose a supported area") }}</option>
+            {% for area in areas %}
+            <option value="{{ area }}" {% if form_values.get('Area', '')|lower == area|lower %}selected{% endif %}>{{ area }}</option>
+            {% endfor %}
+          </select>
+          <small>Country/region only; no district-level data</small>
+        </div>
+        <div class="field">
+          <label for="Item">{{ t("Crop") }} <span class="required-marker" aria-hidden="true">*</span></label>
+          <select id="Item" name="Item" required>
+            <option value="" disabled {% if not form_values.get('Item') %}selected{% endif %}>{{ t("Choose a supported crop") }}</option>
+            {% for item in crops %}
+            <option value="{{ item }}" {% if form_values.get('Item', '')|lower == item|lower %}selected{% endif %}>{{ item }}</option>
+            {% endfor %}
+          </select>
+          <small>Only crops present in the training data</small>
+        </div>
+        <div class="field">
+          <label for="average_rain_fall_mm_per_year">{{ t("Annual rainfall (mm)") }} <span class="required-marker" aria-hidden="true">*</span></label>
+          <input id="average_rain_fall_mm_per_year" type="number" name="average_rain_fall_mm_per_year" min="51" max="3240" step="any" value="{{ form_values.get('average_rain_fall_mm_per_year', '') }}" placeholder="e.g. 850" required>
+          <small>Training range: 51–3,240 mm</small>
+        </div>
+        <div class="field">
+          <label for="pesticides_tonnes">{{ t("Pesticides used (tonnes)") }} <span class="required-marker" aria-hidden="true">*</span></label>
+          <input id="pesticides_tonnes" type="number" name="pesticides_tonnes" min="0.04" max="367778" step="any" value="{{ form_values.get('pesticides_tonnes', '') }}" placeholder="e.g. 28" required>
+          <small>Training range: 0.04–367,778 tonnes</small>
+        </div>
+        <div class="field">
+          <label for="avg_temp">{{ t("Average temperature (°C)") }} <span class="required-marker" aria-hidden="true">*</span></label>
+          <input id="avg_temp" type="number" name="avg_temp" min="1.3" max="30.65" step="any" value="{{ form_values.get('avg_temp', '') }}" placeholder="e.g. 24" required>
+          <small>Training range: 1.3–30.65 °C</small>
+        </div>
+      </div>
+      <button class="button button-primary submit-button" type="submit" data-loading-text="Estimating yield...">
+        <span class="button-label">{{ t("Estimate yield") }} <span aria-hidden="true">→</span></span>
+        <span class="button-spinner" aria-hidden="true" hidden></span>
+      </button>
+    </form>
+
+    {% if prediction is not none %}
+    <section class="prediction-result" aria-live="polite" aria-labelledby="original-result-heading">
+      <div class="prediction-result-main">
+        <span class="result-label">ORIGINAL CLIMATE MODEL ESTIMATE</span>
+        <h2 id="original-result-heading">{{ "{:,.0f}".format(prediction) }} <small>hg/ha</small></h2>
+        <dl class="prediction-result-details">
+          <div><dt>Crop</dt><dd>{{ form_values.get('Item', 'Not provided') }}</dd></div>
+          <div><dt>Country or region</dt><dd>{{ form_values.get('Area', 'Not provided') }}</dd></div>
+          <div><dt>Year</dt><dd>{{ form_values.get('Year', 'Not provided') }}</dd></div>
+          <div><dt>Selected model</dt><dd>Original Climate Decision Tree</dd></div>
+        </dl>
+        <p>This is an estimate based on historical climate and crop patterns. Local field conditions may differ; it is not a guaranteed yield or a district-level forecast.</p>
+      </div>
+      <span class="result-symbol" aria-hidden="true">↗</span>
+    </section>
+    {% if original_record_id %}
+    <a class="button button-secondary report-download" href="{{ url_for('main.download_prediction_report', model='original', record_id=original_record_id) }}">Download prediction report (PDF)</a>
+    {% endif %}
+    {% endif %}
+  </section>
+
+  <aside class="panel model-info-panel">
+    <span class="info-orbit" aria-hidden="true">✦</span>
+    <p class="eyebrow">ABOUT THE ORIGINAL MODEL</p>
+    <h2>{{ t("Six climate and crop inputs") }}</h2>
+    <p class="model-description">A Decision Tree Regressor processes climate, year, area and crop features with the saved preprocessing pipeline.</p>
+    <div class="model-detail-list">
+      <div><span class="detail-check">✓</span><span>Existing trained model preserved</span></div>
+      <div><span class="detail-check">✓</span><span>Inputs limited to the training domain</span></div>
+      <div><span class="detail-alert">!</span><span>Unseen-area performance needs improvement</span></div>
+      <div><span class="detail-alert">!</span><span>No calibrated uncertainty range</span></div>
+    </div>
+    <div class="model-note">
+      <strong>Use with care</strong>
+      <p>This is not a guaranteed forecast. Consider local agronomy advice and current field conditions before making decisions.</p>
+    </div>
+  </aside>
+</div>
+</div>
+
+<section class="section-block model-performance-section" id="model-performance" aria-labelledby="model-performance-heading">
+  <div class="section-heading">
+    <div>
+      <h2 id="model-performance-heading">{{ t("Model Performance") }}</h2>
+      <p>Validation is reported separately for each model and source dataset. These historical tests do not establish accuracy for Karnataka districts or individual farms.</p>
+      <p class="metrics-guide">MAE and RMSE are average error amounts in hg/ha; lower values mean smaller errors. R² summarizes held-out fit and is not a confidence score.</p>
+    </div>
+  </div>
+
+  {% for model_key, model_title in [("original", "Original Climate Model"), ("faostat", "FAOSTAT Historical Model")] %}
+  {% set report = model_performance[model_key] %}
+  {% set geographic = report.geographic_validation %}
+  {% set temporal = report.time_validation %}
+  <section class="panel performance-model-panel" aria-labelledby="{{ model_key }}-performance-heading">
+    <div class="panel-heading">
+      <div>
+        <h3 id="{{ model_key }}-performance-heading">{{ model_title }}</h3>
+        <p>{{ report.model }} · {{ report.source_file }} · {{ report.record_count|int }} records · {{ report.year_range[0] }}–{{ report.year_range[1] }}</p>
+      </div>
+    </div>
+    <div class="performance-results-grid">
+      <article class="performance-result-card">
+        <h4>{{ t("Geographic validation") }}</h4>
+        <p>{{ geographic.method }} · {{ geographic.record_count|int }} held-out records across {{ geographic.area_count }} areas</p>
+        <dl class="performance-metrics">
+          <div><dt>MAE</dt><dd>{{ "{:,.0f}".format(geographic.fold_metrics.mae_hg_ha.mean) }} ± {{ "{:,.0f}".format(geographic.fold_metrics.mae_hg_ha.std) }} hg/ha</dd></div>
+          <div><dt>RMSE</dt><dd>{{ "{:,.0f}".format(geographic.fold_metrics.rmse_hg_ha.mean) }} ± {{ "{:,.0f}".format(geographic.fold_metrics.rmse_hg_ha.std) }} hg/ha</dd></div>
+          <div><dt>R²</dt><dd>{{ "%.3f"|format(geographic.fold_metrics.r2.mean) }} ± {{ "%.3f"|format(geographic.fold_metrics.r2.std) }}</dd></div>
+        </dl>
+        <figure class="performance-chart">
+          <img src="{{ url_for('static', filename=geographic.chart) }}" alt="Actual versus predicted yields for geographic cross-validation of the {{ model_title }}">
+          <figcaption>Each dot is a held-out record. Dots farther from the dashed exact-agreement line indicate larger prediction errors.</figcaption>
+        </figure>
+      </article>
+      <article class="performance-result-card">
+        <h4>{{ t("Time-based validation") }}</h4>
+        <p>Train {{ temporal.training_years[0] }}–{{ temporal.training_years[1] }} ({{ temporal.training_record_count|int }} records) · test {{ temporal.test_years[0] }}–{{ temporal.test_years[1] }} ({{ temporal.test_record_count|int }} records)</p>
+        <dl class="performance-metrics">
+          <div><dt>MAE</dt><dd>{{ "{:,.0f}".format(temporal.metrics.mae_hg_ha) }} hg/ha</dd></div>
+          <div><dt>RMSE</dt><dd>{{ "{:,.0f}".format(temporal.metrics.rmse_hg_ha) }} hg/ha</dd></div>
+          <div><dt>R²</dt><dd>{{ "%.3f"|format(temporal.metrics.r2) }}</dd></div>
+        </dl>
+        <figure class="performance-chart">
+          <img src="{{ url_for('static', filename=temporal.chart) }}" alt="Actual versus predicted yields for time-based validation of the {{ model_title }}">
+          <figcaption>Each dot is a held-out record. Dots farther from the dashed exact-agreement line indicate larger prediction errors.</figcaption>
+        </figure>
+      </article>
+    </div>
+  </section>
+  {% endfor %}
+</section>
+
+<script>
+  (() => {
+    const choices = document.querySelectorAll('input[name="yield-model-choice"]');
+    const panels = document.querySelectorAll("[data-yield-model-panel]");
+    const updateModelPanel = () => {
+      const selectedChoice = document.querySelector(
+        'input[name="yield-model-choice"]:checked'
+      );
+      if (!selectedChoice) return;
+      for (const panel of panels) {
+        panel.hidden = panel.dataset.yieldModelPanel !== selectedChoice.value;
+      }
+      for (const choice of choices) {
+        choice.closest(".model-select-card").classList.toggle(
+          "selected",
+          choice.checked
+        );
+      }
+    };
+    choices.forEach((choice) =>
+      choice.addEventListener("change", updateModelPanel)
+    );
+    updateModelPanel();
+
+    document.querySelectorAll(".yield-model-form").forEach((form) => {
+      form.addEventListener("submit", () => {
+        const button = form.querySelector('button[type="submit"]');
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        button.querySelector(".button-label").textContent =
+          button.dataset.loadingText;
+        button.querySelector(".button-spinner").hidden = false;
+      });
+    });
+  })();
+</script>
+{% endblock %}

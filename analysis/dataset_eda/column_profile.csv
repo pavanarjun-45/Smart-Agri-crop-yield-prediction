@@ -1,0 +1,9 @@
+column,dtype,missing_count,missing_percent,unique_values,example_values
+Unnamed: 0,int64,0,0.0,28242,"0, 1, 2"
+Area,object,0,0.0,101,"Albania, Algeria, Angola"
+Item,object,0,0.0,10,"Maize, Potatoes, Rice, paddy"
+Year,int64,0,0.0,23,"1990, 1991, 1992"
+hg/ha_yield,int64,0,0.0,11514,"36613, 66667, 23333"
+average_rain_fall_mm_per_year,float64,0,0.0,100,"1485.0, 89.0, 1010.0"
+pesticides_tonnes,float64,0,0.0,1673,"121.0, 201.0, 251.0"
+avg_temp,float64,0,0.0,1831,"16.37, 15.36, 16.06"

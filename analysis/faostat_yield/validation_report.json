@@ -1,0 +1,49 @@
+{
+  "source_url": "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_(Normalized).zip",
+  "source_archive_sha256": "c5835418c18f9322e7decbd6800f93a216eaae3cdfa31acb08f0518c0c6d6853",
+  "rows": 15491,
+  "year_min": 1990,
+  "year_max": 2024,
+  "areas": 101,
+  "crops": 10,
+  "official_flag": "A",
+  "source_unit": "kg/ha",
+  "stored_target_unit": "hg/ha",
+  "yield_conversion_factor": 10,
+  "validation": {
+    "validation": "time-ordered holdout",
+    "training_years": [
+      1990,
+      2018
+    ],
+    "test_years": [
+      2019,
+      2024
+    ],
+    "training_rows": 12942,
+    "test_rows": 2549,
+    "scores": [
+      {
+        "model": "Linear Regression",
+        "mae_hg_ha": 33175.29177896128,
+        "rmse_hg_ha": 48656.95820570866,
+        "r2": 0.7647651554187631
+      },
+      {
+        "model": "Decision Tree",
+        "mae_hg_ha": 13570.402801908,
+        "rmse_hg_ha": 25698.172696255053,
+        "r2": 0.9343830214730748
+      },
+      {
+        "model": "Random Forest",
+        "mae_hg_ha": 11948.163539446474,
+        "rmse_hg_ha": 22598.83750568474,
+        "r2": 0.9492560885316924
+      }
+    ],
+    "selected_model": "Random Forest"
+  },
+  "dataset_path": "D:\\Predicting-Crop-Yields-Crop-Yield-Prediction-Enhancing-Agriculture-with-Machine-Learning\\Predicting-Crop-Yields-Crop-Yield-Prediction-Enhancing-Agriculture-with-Machine-Learning-Hindi-master\\notebook and dataset\\faostat_official_yield.csv",
+  "model_path": "D:\\Predicting-Crop-Yields-Crop-Yield-Prediction-Enhancing-Agriculture-with-Machine-Learning\\Predicting-Crop-Yields-Crop-Yield-Prediction-Enhancing-Agriculture-with-Machine-Learning-Hindi-master\\models\\faostat_yield_model.pkl"
+}

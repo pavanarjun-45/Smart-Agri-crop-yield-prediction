@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">PRIVATE ACCOUNT</p>
+  <h1>{{ t("My Account") }}</h1>
+  <p>Your account-owned information is visible only after you sign in.</p>
+</section>
+
+<section class="panel account-panel" aria-labelledby="account-details-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="account-details-heading">Account details</h2>
+      <p>Farmer account · registered {{ user.created_at }} (UTC)</p>
+    </div>
+  </div>
+  <dl class="account-details">
+    <div><dt>{{ t("Email address") }}</dt><dd>{{ user.email }}</dd></div>
+    <div><dt>{{ t("Role") }}</dt><dd>{{ t("Farmer") }}</dd></div>
+    <div><dt>{{ t("Language") }}</dt><dd>{{ "Kannada" if profile.language == "kn" else "English" }}</dd></div>
+    <div><dt>{{ t("State") }}</dt><dd>{{ profile.state }}</dd></div>
+    <div><dt>{{ t("District") }}</dt><dd>{{ profile.district or "Not set" }}</dd></div>
+    <div><dt>{{ t("Taluk (optional)") }}</dt><dd>{{ profile.taluk or "Not set" }}</dd></div>
+  </dl>
+  <a class="button button-secondary" href="{{ url_for('main.settings') }}">{{ t("Manage preferences") }}</a>
+</section>
+{% endblock %}
