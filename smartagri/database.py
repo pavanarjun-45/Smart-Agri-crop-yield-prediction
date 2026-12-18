@@ -19,6 +19,7 @@ from sqlalchemy import (
     event,
     func,
     inspect,
+    make_url,
     or_,
     select,
     text,
@@ -258,20 +259,31 @@ class WeatherLookupHistory(Base):
 
 
 def initialize_database(app):
-    database_path = Path(app.config["DATABASE"])
-    database_path.parent.mkdir(parents=True, exist_ok=True)
+    configured_url = app.config.get("DATABASE_URL", "").strip()
+    if configured_url:
+        database_url = make_url(configured_url)
+        if database_url.drivername in {"postgres", "postgresql"}:
+            database_url = database_url.set(
+                drivername="postgresql+psycopg"
+            )
+    else:
+        database_path = Path(app.config["DATABASE"])
+        database_path.parent.mkdir(parents=True, exist_ok=True)
+        database_url = URL.create(
+            "sqlite+pysqlite",
+            database=str(database_path),
+        )
 
-    database_url = URL.create("sqlite+pysqlite", database=str(database_path))
-    engine = create_engine(
-        database_url,
-        connect_args={"timeout": 5},
-        poolclass=NullPool,
-    )
-    event.listen(
-        engine,
-        "connect",
-        lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"),
-    )
+    engine_options = {"poolclass": NullPool}
+    if database_url.get_backend_name() == "sqlite":
+        engine_options["connect_args"] = {"timeout": 5}
+    engine = create_engine(database_url, **engine_options)
+    if engine.dialect.name == "sqlite":
+        event.listen(
+            engine,
+            "connect",
+            lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"),
+        )
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
         migrations = {

@@ -5,10 +5,10 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-import pickle
 from typing import Any
 import zipfile
 
+import joblib
 import numpy as np
 import pandas as pd
 import sklearn
@@ -307,8 +307,7 @@ def build_and_train(
     model_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     dataset.to_csv(dataset_path, index=False)
-    with model_path.open("wb") as model_file:
-        pickle.dump(final_model, model_file)
+    joblib.dump(final_model, model_path, compress=3)
 
     report = {
         "source_url": FAOSTAT_SOURCE_URL,
@@ -340,8 +339,7 @@ def load_faostat_yield_predictor(
     ensure_compatible_sklearn(sklearn.__version__)
     dataset = pd.read_csv(dataset_path)
     model_data = _validate_model_dataset(dataset)
-    with model_path.open("rb") as model_file:
-        model = pickle.load(model_file)
+    model = joblib.load(model_path)
     return FaostatYieldPredictor(
         model=model,
         areas=tuple(sorted(model_data["Area"].unique())),

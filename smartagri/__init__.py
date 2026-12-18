@@ -43,6 +43,7 @@ def create_app(test_config=None):
             "SMARTAGRI_DATABASE",
             str(instance_path / "smartagri.sqlite3"),
         ),
+        DATABASE_URL=os.environ.get("SMARTAGRI_DATABASE_URL", ""),
         DATA_GOV_API_KEY=os.environ.get(
             "SMARTAGRI_DATA_GOV_API_KEY",
             "",

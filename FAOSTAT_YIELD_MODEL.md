@@ -79,7 +79,10 @@ python -m smartagri.faostat_yield --source-zip "C:\path\to\Production_Crops_Live
 ```
 
 The command recreates the derived dataset, model, and validation report. The
-application checks the scikit-learn version before unpickling model artifacts.
+application checks the scikit-learn version before loading model artifacts.
+The FAOSTAT model is saved as a compressed joblib file to keep the deployable
+artifact below GitHub's per-file size limit; the loader also accepts the prior
+uncompressed pickle format.
 
 ## Attribution and redistribution
 
